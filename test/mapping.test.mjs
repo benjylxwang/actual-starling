@@ -1,6 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { feedItemToActual } from '../index.mjs';
+import { feedItemToActual } from '../lib/logic.mjs';
 
 test('OUT becomes a negative signed integer', () => {
   const t = feedItemToActual({
@@ -29,17 +29,6 @@ test('IN becomes a positive signed integer', () => {
   });
   assert.equal(t.amount, 5000);
   assert.equal(t.date, '2026-06-21');
-});
-
-test('pending item is not cleared', () => {
-  const t = feedItemToActual({
-    feedItemUid: 'ghi',
-    amount: { currency: 'GBP', minorUnits: 100 },
-    direction: 'OUT',
-    transactionTime: '2026-06-22T08:30:00.000Z',
-    status: 'PENDING',
-  });
-  assert.equal(t.cleared, false);
 });
 
 test('settlementTime is preferred over transactionTime for date', () => {

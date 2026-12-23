@@ -1,0 +1,56 @@
+<?xml version="1.0"?>
+<Container version="2">
+  <Name>actual-starling</Name>
+  <Repository>ghcr.io/benjylxwang/actual-starling:latest</Repository>
+  <Registry>https://github.com/benjylxwang/actual-starling/pkgs/container/actual-starling</Registry>
+  <Network>bridge</Network>
+  <Shell>sh</Shell>
+  <Privileged>false</Privileged>
+  <Support>https://github.com/benjylxwang/actual-starling/issues</Support>
+  <Project>https://github.com/benjylxwang/actual-starling</Project>
+  <Overview>Unofficial Starling Bank to Actual Budget sync, using a read-only personal access token. Status page included.</Overview>
+  <Category>Tools:</Category>
+  <WebUI>http://[IP]:[PORT:3011]/</WebUI>
+  <TemplateURL>https://raw.githubusercontent.com/benjylxwang/actual-starling/main/unraid/actual-starling.xml</TemplateURL>
+  <ExtraParams>--user 99:100</ExtraParams>
+  <Config Name="WebUI port" Target="3011" Default="3011" Mode="tcp" Description="Status page. It has no login: keep it on your own network." Type="Port" Display="always" Required="true" Mask="false">3011</Config>
+  <Config Name="Data" Target="/data" Default="/mnt/user/appdata/actual-starling" Mode="rw" Description="Sync history and a local copy of the budget." Type="Path" Display="always" Required="true" Mask="false">/mnt/user/appdata/actual-starling</Config>
+  <Config Name="SYNC_ENABLED" Target="SYNC_ENABLED" Default="false" Mode="" Description="false = preview only, nothing is written. Set to true once the preview looks right." Type="Variable" Display="always" Required="true" Mask="false">false</Config>
+  <Config Name="ACTUAL_SERVER_URL" Target="ACTUAL_SERVER_URL" Default="" Mode="" Description="Your Actual server, e.g. http://192.168.1.10:5006" Type="Variable" Display="always" Required="true" Mask="false"></Config>
+  <Config Name="ACTUAL_PASSWORD" Target="ACTUAL_PASSWORD" Default="" Mode="" Description="The password you log in to Actual with." Type="Variable" Display="always" Required="true" Mask="true"></Config>
+  <Config Name="ACTUAL_SYNC_ID" Target="ACTUAL_SYNC_ID" Default="" Mode="" Description="Actual: Settings, Advanced, Sync ID." Type="Variable" Display="always" Required="true" Mask="false"></Config>
+  <Config Name="ACTUAL_E2E_PASSWORD" Target="ACTUAL_E2E_PASSWORD" Default="" Mode="" Description="Only if the budget is end-to-end encrypted." Type="Variable" Display="advanced" Required="false" Mask="true"></Config>
+  <Config Name="ACTUAL_STATUS_NOTE" Target="ACTUAL_STATUS_NOTE" Default="true" Mode="" Description="Write the sync status into each Actual account's note." Type="Variable" Display="always" Required="false" Mask="false">true</Config>
+  <Config Name="SYNC_INTERVAL_MINUTES" Target="SYNC_INTERVAL_MINUTES" Default="240" Mode="" Description="Minutes between syncs." Type="Variable" Display="always" Required="false" Mask="false">240</Config>
+  <Config Name="SOURCE_1_NAME" Target="SOURCE_1_NAME" Default="" Mode="" Description="Name shown on the status page." Type="Variable" Display="always" Required="false" Mask="false"></Config>
+  <Config Name="SOURCE_1_STARLING_TOKEN" Target="SOURCE_1_STARLING_TOKEN" Default="" Mode="" Description="Read-only Starling personal access token." Type="Variable" Display="always" Required="false" Mask="true"></Config>
+  <Config Name="SOURCE_1_ACCOUNT_UID" Target="SOURCE_1_ACCOUNT_UID" Default="" Mode="" Description="Starling accountUid, from discover." Type="Variable" Display="always" Required="false" Mask="false"></Config>
+  <Config Name="SOURCE_1_ACTUAL_ACCOUNT_ID" Target="SOURCE_1_ACTUAL_ACCOUNT_ID" Default="" Mode="" Description="Actual account id, from list-accounts." Type="Variable" Display="always" Required="false" Mask="false"></Config>
+  <Config Name="SOURCE_1_START_DATE" Target="SOURCE_1_START_DATE" Default="" Mode="" Description="YYYY-MM-DD. Nothing older is imported. Use the day after the last transaction already in Actual." Type="Variable" Display="always" Required="false" Mask="false"></Config>
+  <Config Name="SOURCE_2_NAME" Target="SOURCE_2_NAME" Default="" Mode="" Description="Name shown on the status page." Type="Variable" Display="always" Required="false" Mask="false"></Config>
+  <Config Name="SOURCE_2_STARLING_TOKEN" Target="SOURCE_2_STARLING_TOKEN" Default="" Mode="" Description="Read-only Starling personal access token. Leave empty to reuse the one above." Type="Variable" Display="always" Required="false" Mask="true"></Config>
+  <Config Name="SOURCE_2_ACCOUNT_UID" Target="SOURCE_2_ACCOUNT_UID" Default="" Mode="" Description="Starling accountUid, from discover." Type="Variable" Display="always" Required="false" Mask="false"></Config>
+  <Config Name="SOURCE_2_ACTUAL_ACCOUNT_ID" Target="SOURCE_2_ACTUAL_ACCOUNT_ID" Default="" Mode="" Description="Actual account id, from list-accounts." Type="Variable" Display="always" Required="false" Mask="false"></Config>
+  <Config Name="SOURCE_2_START_DATE" Target="SOURCE_2_START_DATE" Default="" Mode="" Description="YYYY-MM-DD. Nothing older is imported. Use the day after the last transaction already in Actual." Type="Variable" Display="always" Required="false" Mask="false"></Config>
+  <Config Name="SOURCE_3_NAME" Target="SOURCE_3_NAME" Default="" Mode="" Description="Name shown on the status page." Type="Variable" Display="always" Required="false" Mask="false"></Config>
+  <Config Name="SOURCE_3_STARLING_TOKEN" Target="SOURCE_3_STARLING_TOKEN" Default="" Mode="" Description="Read-only Starling personal access token. Leave empty to reuse the one above." Type="Variable" Display="always" Required="false" Mask="true"></Config>
+  <Config Name="SOURCE_3_ACCOUNT_UID" Target="SOURCE_3_ACCOUNT_UID" Default="" Mode="" Description="Starling accountUid, from discover." Type="Variable" Display="always" Required="false" Mask="false"></Config>
+  <Config Name="SOURCE_3_ACTUAL_ACCOUNT_ID" Target="SOURCE_3_ACTUAL_ACCOUNT_ID" Default="" Mode="" Description="Actual account id, from list-accounts." Type="Variable" Display="always" Required="false" Mask="false"></Config>
+  <Config Name="SOURCE_3_START_DATE" Target="SOURCE_3_START_DATE" Default="" Mode="" Description="YYYY-MM-DD. Nothing older is imported. Use the day after the last transaction already in Actual." Type="Variable" Display="always" Required="false" Mask="false"></Config>
+  <Config Name="SOURCE_4_NAME" Target="SOURCE_4_NAME" Default="" Mode="" Description="Name shown on the status page." Type="Variable" Display="advanced" Required="false" Mask="false"></Config>
+  <Config Name="SOURCE_4_STARLING_TOKEN" Target="SOURCE_4_STARLING_TOKEN" Default="" Mode="" Description="Read-only Starling personal access token. Leave empty to reuse the one above." Type="Variable" Display="advanced" Required="false" Mask="true"></Config>
+  <Config Name="SOURCE_4_ACCOUNT_UID" Target="SOURCE_4_ACCOUNT_UID" Default="" Mode="" Description="Starling accountUid, from discover." Type="Variable" Display="advanced" Required="false" Mask="false"></Config>
+  <Config Name="SOURCE_4_ACTUAL_ACCOUNT_ID" Target="SOURCE_4_ACTUAL_ACCOUNT_ID" Default="" Mode="" Description="Actual account id, from list-accounts." Type="Variable" Display="advanced" Required="false" Mask="false"></Config>
+  <Config Name="SOURCE_4_START_DATE" Target="SOURCE_4_START_DATE" Default="" Mode="" Description="YYYY-MM-DD. Nothing older is imported. Use the day after the last transaction already in Actual." Type="Variable" Display="advanced" Required="false" Mask="false"></Config>
+  <Config Name="SOURCE_5_NAME" Target="SOURCE_5_NAME" Default="" Mode="" Description="Name shown on the status page." Type="Variable" Display="advanced" Required="false" Mask="false"></Config>
+  <Config Name="SOURCE_5_STARLING_TOKEN" Target="SOURCE_5_STARLING_TOKEN" Default="" Mode="" Description="Read-only Starling personal access token. Leave empty to reuse the one above." Type="Variable" Display="advanced" Required="false" Mask="true"></Config>
+  <Config Name="SOURCE_5_ACCOUNT_UID" Target="SOURCE_5_ACCOUNT_UID" Default="" Mode="" Description="Starling accountUid, from discover." Type="Variable" Display="advanced" Required="false" Mask="false"></Config>
+  <Config Name="SOURCE_5_ACTUAL_ACCOUNT_ID" Target="SOURCE_5_ACTUAL_ACCOUNT_ID" Default="" Mode="" Description="Actual account id, from list-accounts." Type="Variable" Display="advanced" Required="false" Mask="false"></Config>
+  <Config Name="SOURCE_5_START_DATE" Target="SOURCE_5_START_DATE" Default="" Mode="" Description="YYYY-MM-DD. Nothing older is imported. Use the day after the last transaction already in Actual." Type="Variable" Display="advanced" Required="false" Mask="false"></Config>
+  <Config Name="SOURCE_6_NAME" Target="SOURCE_6_NAME" Default="" Mode="" Description="Name shown on the status page." Type="Variable" Display="advanced" Required="false" Mask="false"></Config>
+  <Config Name="SOURCE_6_STARLING_TOKEN" Target="SOURCE_6_STARLING_TOKEN" Default="" Mode="" Description="Read-only Starling personal access token. Leave empty to reuse the one above." Type="Variable" Display="advanced" Required="false" Mask="true"></Config>
+  <Config Name="SOURCE_6_ACCOUNT_UID" Target="SOURCE_6_ACCOUNT_UID" Default="" Mode="" Description="Starling accountUid, from discover." Type="Variable" Display="advanced" Required="false" Mask="false"></Config>
+  <Config Name="SOURCE_6_ACTUAL_ACCOUNT_ID" Target="SOURCE_6_ACTUAL_ACCOUNT_ID" Default="" Mode="" Description="Actual account id, from list-accounts." Type="Variable" Display="advanced" Required="false" Mask="false"></Config>
+  <Config Name="SOURCE_6_START_DATE" Target="SOURCE_6_START_DATE" Default="" Mode="" Description="YYYY-MM-DD. Nothing older is imported. Use the day after the last transaction already in Actual." Type="Variable" Display="advanced" Required="false" Mask="false"></Config>
+  <Config Name="TZ" Target="TZ" Default="Europe/London" Mode="" Description="Your time zone (IANA name)." Type="Variable" Display="always" Required="false" Mask="false">Europe/London</Config>
+</Container>

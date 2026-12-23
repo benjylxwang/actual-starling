@@ -12,14 +12,15 @@
     "import:dry": "node index.mjs import --dry-run",
     "discover": "node index.mjs discover",
     "list-accounts": "node index.mjs list-accounts",
-    "test": "node --test"
+    "test": "node --test",
+    "serve": "node index.mjs serve"
   },
   "engines": {
-    "node": ">=18"
+    "node": ">=22"
   },
   "license": "MIT",
   "author": "benjylxwang",
   "dependencies": {
-    "@actual-app/api": "^26.6.0"
+    "@actual-app/api": "^26.12.0"
   }
 }

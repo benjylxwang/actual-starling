@@ -51,16 +51,18 @@ point: one bank, one durable token, no re-consent.
 | Easy Saver            | A real account                                | One Actual account (one source)      |
 | Fixed Saver           | A real account                                | One Actual account (one source)      |
 | Cash ISA              | A real account                                | One Actual account (one source)      |
-| **Spending Space**    | A **pot inside** an account, not an account   | **No source** — internal transfers dropped |
-| Savings Goal / Space  | A pot inside an account                       | **No source** — internal transfers dropped |
+| **Spending Space**    | A **pot inside** an account, not an account   | **No source**: imported into its parent |
+| Savings Goal / Space  | A pot inside an account                       | **No source**: imported into its parent |
 
 Each **real account** is one configured `SOURCE_n` → one Actual account. A
-**Space** is not a separate account: its money movements appear in the parent
-account's feed as internal transfers (`source = INTERNAL_TRANSFER`), which the
-default `skipSources` filter drops so they aren't double-counted.
+**Space** is not a separate account, but it has its own transaction feed. The
+importer reads every Space's feed as well as the main one, so a card payment or
+bill paid from a Space lands in the parent account. Moves between the account and
+its own Spaces cancel out and are dropped.
 
 A single token can return multiple accounts (e.g. current account + Easy Saver).
-Pin one with `SOURCE_n_ACCOUNT_UID`; otherwise the first account is used.
+Pin each with
+`SOURCE_n_ACCOUNT_UID`; with several accounts and no pin, the import refuses to guess.
 
 ---
 
@@ -72,12 +74,18 @@ Pin one with `SOURCE_n_ACCOUNT_UID`; otherwise the first account is used.
 - Uses Starling's `feedItemUid` as Actual's `imported_id`, so re-pulling an
   overlapping window **never creates duplicates** (`importTransactions` dedupes
   on `imported_id`).
+- Imports **settled** transactions only. Declined, reversed, upcoming and pending
+  items are left out. Actual cannot correct the amount of a transaction it already
+  imported, so card payments appear once they settle, usually after a day or two.
+- A transaction you delete in Actual stays deleted.
+- After importing, compares the Actual balance with Starling's settled total
+  (Spaces included) and reports any difference. It never adjusts anything.
 
 ---
 
 ## Setup
 
-Requires **Node.js >= 18**.
+Requires **Node.js >= 22**, or use the [Docker image](#docker-with-a-status-page).
 
 ```bash
 git clone https://github.com/benjylxwang/actual-starling.git
@@ -94,11 +102,8 @@ cp .env.example .env
 3. Grant only these **read-only** scopes:
    - `account:read` — list accounts
    - `transaction:read` — read the transaction feed
-   - `balance:read` — read balances (used by `discover`)
-   - `savings-goal:read` — list savings goals (used by `discover`)
-   - `space:read` — list spaces (used by `discover`)
-
-   The `import` mode strictly needs only `account:read` + `transaction:read`.
+   - `balance:read` — compare balances
+   - `space:read` — list Spaces, so their spending is not missed
 
 ### Find your Actual Sync ID
 
@@ -110,7 +115,7 @@ In Actual: **Settings → Advanced → Sync ID** (a UUID). Put it in
 
 ## Usage
 
-Three run modes:
+Four run modes:
 
 ### `discover` — inspect your Starling setup
 
@@ -119,7 +124,7 @@ npm run discover
 ```
 
 For each unique token, prints its accounts (uid, type, defaultCategory,
-balance), any savings goals / spaces with their uids, and ~3 sample raw feed
+balance), any Spaces with their uids, and ~3 sample raw feed
 items showing `source` and `counterPartyType`. Use this to confirm how your
 Space transfers are tagged before configuring sources. Optional calls are
 wrapped in try/catch, so a missing scope won't crash it.
@@ -130,7 +135,7 @@ wrapped in try/catch, so a missing scope won't crash it.
 npm run list-accounts
 ```
 
-Prints each Actual account's id and name. Copy the ids into
+Prints each Actual account's id, name and newest transaction date. Copy the ids into
 `SOURCE_n_ACTUAL_ACCOUNT_ID` in `.env`.
 
 ### `import` (default) — import transactions
@@ -140,9 +145,10 @@ npm run import
 # or just: node index.mjs
 ```
 
-For each configured source: fetches the feed, applies `skipSources`, maps to
+For each configured source: fetches the feed, keeps settled items, maps to
 Actual transactions, and calls `importTransactions`. Logs added/updated counts
-per source. **One source failing never aborts the others.**
+per source. **One source failing never aborts the others**, but the run then
+exits with code 1.
 
 **Dry run** — preview without writing anything:
 
@@ -153,8 +159,39 @@ npm run import:dry
 
 Uses Actual's native `dryRun`: it downloads the budget and computes exactly what
 *would* be added/updated, but writes nothing. The log shows `would-add` /
-`would-update` plus the `skipped` and `belowFloor` counts — ideal for a first
+`would-update` plus the `beforeStart` count — ideal for a first
 take-over run to confirm the start-date floor is set correctly before committing.
+
+---
+
+### `serve` — keep running, with a status page
+
+Syncs on start and then every `SYNC_INTERVAL_MINUTES` (default 240), retrying
+after 15 minutes if a run fails. Until `SYNC_ENABLED=true` it only previews.
+
+---
+
+## Docker, with a status page
+
+`ghcr.io/benjylxwang/actual-starling:latest` runs `serve`. Give it the variables
+from `.env.example` and a volume at `/data`. On Unraid, use the template
+[`unraid/actual-starling.xml`](unraid/actual-starling.xml).
+
+You can see how it is doing in three places:
+
+- **Status page** on port 3011: each account's last result, whether its balance
+  matches Starling, recent runs, and a Sync now button.
+- **Inside Actual**, with `ACTUAL_STATUS_NOTE=true`: a `Starling sync: OK, 23 Dec,
+  16:40` line in each account's note. If the time is old, the sync has stopped.
+- **Container health**: `/api/health` returns 503 after two failed runs in a row,
+  or when nothing has worked for over two intervals. Docker then marks the
+  container unhealthy, and a monitor such as Uptime Kuma can alert on it.
+
+The page has no login. Keep it on your own network; do not publish it.
+
+First run: leave `SYNC_ENABLED` off, find the ids with
+`docker exec actual-starling node index.mjs discover` and `list-accounts`, set a
+`START_DATE` for each source (see below), check the preview, then turn it on.
 
 ---
 
@@ -178,7 +215,7 @@ ones. The overlapping window that both importers covered would be imported twice
 3. Set `SOURCE_n_START_DATE` to the **day after** that date (or simply the day
    you unlink). Everything dated **before** the floor stays owned by GoCardless;
    everything **on/after** is imported by this tool. No overlap, no duplicates.
-4. Run `npm run import`. The log shows `belowFloor=<n>` — those are the older
+4. Run `npm run import`. The log shows `beforeStart=<n>` — those are the older
    items the floor correctly dropped.
 
 The floor is permanent and harmless to leave in place. `LOOKBACK_DAYS` still
@@ -253,8 +290,7 @@ your `.env` there first.
 
 ## Tests
 
-Pure-logic unit tests (amount sign, date selection, payee fallback, notes,
-cleared flag) run with no network or credentials:
+Unit tests run with no network or credentials:
 
 ```bash
 npm test

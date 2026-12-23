@@ -1,0 +1,105 @@
+import { test } from 'node:test';
+import assert from 'node:assert/strict';
+import {
+  health, mergeNote, parseSources, selectFeedItems, statusLine,
+} from '../lib/logic.mjs';
+import { createStarling } from '../lib/starling.mjs';
+import { recordRun } from '../lib/serve.mjs';
+import { renderPage } from '../lib/page.mjs';
+
+const item = (feedItemUid, extra = {}) => ({
+  feedItemUid, status: 'SETTLED', source: 'MASTER_CARD', ...extra,
+});
+
+test('only items where money moved are kept', () => {
+  const statuses = ['UPCOMING', 'UPCOMING_CANCELLED', 'PENDING', 'REVERSED', 'SETTLED',
+    'DECLINED', 'REFUNDED', 'RETRYING', 'ACCOUNT_CHECK'];
+  const { kept, dropped } = selectFeedItems(statuses.map((s) => item(s, { status: s })));
+  assert.deepEqual(kept.map((i) => i.status), ['SETTLED', 'REFUNDED']);
+  assert.equal(dropped.notSettled, 7);
+});
+
+test('own Space moves are dropped, transfers to another account are kept', () => {
+  const internal = (id, counterPartyUid) =>
+    item(id, { source: 'INTERNAL_TRANSFER', counterPartyUid });
+  const { kept, dropped } = selectFeedItems(
+    [internal('a', 'space'), internal('b', 'saver'), internal('c', 'closed-space')],
+    { ownCategories: new Set(['main', 'space']), otherAccounts: new Set(['saver']) },
+  );
+  assert.deepEqual(kept.map((i) => i.feedItemUid), ['b']);
+  assert.deepEqual([dropped.internal, dropped.unknownInternal], [2, 1]);
+});
+
+test('an explicit skip list replaces the default rule', () => {
+  const items = [item('a', { source: 'INTERNAL_TRANSFER' }), item('b')];
+  assert.equal(selectFeedItems(items, { skipSources: [] }).kept.length, 2);
+  assert.equal(selectFeedItems(items, { skipSources: ['MASTER_CARD'] }).kept.length, 1);
+});
+
+test('sources reuse the previous token and treat blank values as unset', () => {
+  const s = parseSources({
+    SOURCE_1_STARLING_TOKEN: 't1', SOURCE_1_ACTUAL_ACCOUNT_ID: 'a1', SOURCE_1_START_DATE: '',
+    SOURCE_2_STARLING_TOKEN: '', SOURCE_2_ACTUAL_ACCOUNT_ID: 'a2',
+    SOURCE_3_STARLING_TOKEN: '', SOURCE_3_ACTUAL_ACCOUNT_ID: '',
+  });
+  assert.deepEqual(s.map((x) => x.token), ['t1', 't1']);
+  assert.equal(s[0].startDate, undefined);
+});
+
+test('the status note keeps the user\'s own text', () => {
+  const at = '2026-12-23T16:40:00Z';
+  const ok = statusLine({ ok: true }, at);
+  assert.match(ok, /^Starling sync: OK, 23 Dec,? 16:40$/);
+  const first = mergeNote('Bills go here', ok);
+  assert.equal(first, `Bills go here\n\n${ok}`);
+  const bad = statusLine({ ok: false, error: 'token\nrejected' }, at);
+  assert.equal(mergeNote(`${first}\nmore`, bad), `Bills go here\n\n${bad}\nmore`);
+  assert.equal(mergeNote(null, ok), ok);
+});
+
+test('health fails after two failures or a stale success, never in preview', () => {
+  const h = 3_600_000;
+  const base = { enabled: true, intervalMs: 4 * h, startedAt: 0, now: 100 * h };
+  const fresh = new Date(99 * h).toISOString();
+  assert.equal(health({ lastSuccess: fresh }, base).ok, true);
+  assert.equal(health({ lastSuccess: fresh, failuresInARow: 1 }, base).ok, true);
+  assert.equal(health({ lastSuccess: fresh, failuresInARow: 2 }, base).ok, false);
+  assert.equal(health({ lastSuccess: new Date(90 * h).toISOString() }, base).ok, false);
+  assert.equal(health({}, { ...base, enabled: false }).ok, true);
+});
+
+test('previews never count as a success or a failure', () => {
+  const s = recordRun({ failuresInARow: 1 }, { at: 'x', dryRun: true, ok: true, sources: [] });
+  assert.equal(s.lastSuccess, undefined);
+  assert.equal(s.failuresInARow, 1);
+});
+
+test('the page escapes text and shows a failure', () => {
+  const html = renderPage(
+    { runs: [{ at: '2026-12-23T16:40:00Z', ok: false, sources: [{ name: '<b>', ok: false, error: '<script>' }] }] },
+    { enabled: true, running: false, nextAt: null, healthy: true },
+  );
+  assert.ok(html.includes('Last run failed'));
+  assert.ok(!html.includes('<script>'));
+});
+
+test('Space feeds are read, and an unreadable Space fails the account', async (t) => {
+  const realFetch = globalThis.fetch;
+  t.after(() => { globalThis.fetch = realFetch; });
+  let failSpace = false;
+  globalThis.fetch = async (url) => {
+    const p = new URL(url).pathname;
+    if (p.endsWith('/spaces')) {
+      return Response.json({ spendingSpaces: [{ spaceUid: 'sp', name: 'Bills' }], savingsGoals: [{ savingsGoalUid: 'sg', name: 'Trip' }] });
+    }
+    const category = p.split('/category/')[1].split('/')[0];
+    if (failSpace && category === 'sp') return new Response('', { status: 403 });
+    return Response.json({ feedItems: [item(category)] });
+  };
+  const s = createStarling('https://x.test');
+  const account = { accountUid: 'acc', defaultCategory: 'main' };
+  const { items } = await s.accountFeed('t', account, 'a', 'b');
+  assert.deepEqual(items.map((i) => i.feedItemUid), ['main', 'sp', 'sg']);
+  failSpace = true;
+  await assert.rejects(s.accountFeed('t', account, 'a', 'b'), /403/);
+});

@@ -1,6 +1,9 @@
 #!/bin/bash
 # actual-starling — Unraid User Scripts entry.
 #
+# The container in unraid/actual-starling.xml is the better option: it has a
+# status page and updates itself. Use this only if you prefer a plain script.
+#
 # Setup (one-time):
 #   1. Put the repo somewhere on the array, e.g.:
 #        /mnt/user/appdata/actual-starling
@@ -19,7 +22,7 @@
 #   - Adjust APP_DIR if you cloned elsewhere.
 
 APP_DIR="/mnt/user/appdata/actual-starling"
-NODE_IMAGE="node:20-alpine"
+NODE_IMAGE="node:24"
 
 if [ ! -f "${APP_DIR}/.env" ]; then
   echo "ERROR: ${APP_DIR}/.env not found. Create it from .env.example first."
@@ -45,4 +48,6 @@ docker run --rm \
   "${NODE_IMAGE}" \
   node index.mjs import
 
-echo "[actual-starling] $(date) import finished (exit $?)"
+status=$?
+echo "[actual-starling] $(date) import finished (exit ${status})"
+exit "${status}"
