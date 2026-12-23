@@ -2,7 +2,7 @@ import crypto from 'node:crypto';
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import {
-  health, isBeforeStart, mergeNote, parseSources, planCorrections, selectFeedItems, statusLine,
+  health, isBeforeStart, findTransfers, mergeNote, parseSources, planCorrections, planTransferLink, selectFeedItems, statusLine,
 } from '../lib/logic.mjs';
 import { createStarling } from '../lib/starling.mjs';
 import { recordRun } from '../lib/serve.mjs';
@@ -206,4 +206,29 @@ test('a long range is read in touching pieces', async (t) => {
   assert.equal(ranges[0][0], from);
   assert.equal(ranges.at(-1)[1], to);
   for (let i = 1; i < ranges.length; i++) assert.equal(ranges[i][0], ranges[i - 1][1]);
+});
+
+test('transfers are matched only when it is clear which two items belong together', () => {
+  const out = item('a', { transactionTime: 'T1' });
+  const into = item('b', { transactionTime: 'T1', direction: 'IN' });
+  const pairs = findTransfers([[out], [into, item('c', { transactionTime: 'T2' })]]);
+  assert.deepEqual(pairs.map((p) => [p.out.uid, p.into.uid]), [['a', 'b']]);
+  assert.equal(findTransfers([[out, into]]).length, 0); // same account
+  assert.equal(findTransfers([[out], [into], [item('d', { transactionTime: 'T1', direction: 'IN' })]]).length, 0);
+  assert.equal(findTransfers([[out], [item('b', { transactionTime: 'T1', direction: 'IN', amount: { minorUnits: 99 } })]]).length, 0);
+});
+
+test('linking joins the real rows and drops only a copy made by Actual', () => {
+  const payeeOf = (account) => `to-${account}`;
+  const a = { id: 'a', account: 'A', imported_id: 'ua', transfer_id: 'copy' };
+  const b = { id: 'b', account: 'B', imported_id: 'ub', transfer_id: null };
+  const plan = planTransferLink(a, b, [a, b, { id: 'copy', account: 'X', transfer_id: 'a' }], payeeOf);
+  assert.deepEqual(plan.deletes, [{ id: 'copy' }]);
+  assert.deepEqual(plan.updates, [
+    { id: 'a', payee: 'to-B', transfer_id: 'b', category: null },
+    { id: 'b', payee: 'to-A', transfer_id: 'a', category: null },
+  ]);
+  assert.equal(planTransferLink({ ...a, transfer_id: 'b' }, { ...b, transfer_id: 'a' }, [], payeeOf), null);
+  assert.equal(planTransferLink(a, b, [{ id: 'copy', imported_id: 'real' }], payeeOf), null);
+  assert.equal(planTransferLink({ ...a, reconciled: true }, b, [], payeeOf), null);
 });

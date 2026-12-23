@@ -78,6 +78,8 @@ Pin each with
   transactions, less pending payments. Pending ones arrive uncleared. When one
   settles it is cleared, and its amount corrected if it changed; when one is
   declined or reversed it is removed. Rows you have cleared or locked are left alone.
+- Money moved between two synced accounts becomes one Actual transfer, whatever your
+  payee rules say about it.
 - A transaction you delete in Actual stays deleted.
 - After importing, compares the Actual balance with Starling's (Spaces included) and reports any difference. It never adjusts anything.
 
