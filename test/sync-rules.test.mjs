@@ -109,6 +109,8 @@ test('START_DATE goes by purchase date, not settlement date', () => {
   const bought = { transactionTime: '2026-12-23T18:00:00Z', settlementTime: '2026-12-26T03:00:00Z' };
   assert.equal(isBeforeStart(bought, '2026-12-24'), true);
   assert.equal(isBeforeStart(bought, '2026-12-23'), false);
+  assert.equal(isBeforeStart(bought, '2026-12-23T18:00:01Z'), true);
+  assert.equal(isBeforeStart(bought, '2026-12-23T17:59:59Z'), false);
   assert.equal(isBeforeStart(bought, undefined), false);
 });
 

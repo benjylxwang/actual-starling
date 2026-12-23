@@ -221,7 +221,8 @@ ones. The overlapping window that both importers covered would be imported twice
 The floor is permanent and harmless to leave in place. `LOOKBACK_DAYS` still
 controls the rolling window; the floor just guarantees the tool never reaches
 back into GoCardless's territory. It goes by the date a payment was made, not the
-date it settled, so a payment GoCardless added while pending is not repeated. (A global `IMPORT_START_DATE` sets one floor
+date it settled (a UTC time such as `2026-12-23T17:30:00Z` works too, for a
+handover partway through a day), so a payment GoCardless added while pending is not repeated. (A global `IMPORT_START_DATE` sets one floor
 for all sources at once.)
 
 > Tip: pick the floor a day or two safely after the last GoCardless item to
