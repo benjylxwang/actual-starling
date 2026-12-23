@@ -99,10 +99,10 @@ test('Space feeds are read, and an unreadable Space fails the account', async (t
   };
   const s = createStarling('https://x.test');
   const account = { accountUid: 'acc', defaultCategory: 'main' };
-  const { items } = await s.accountFeed('t', account, 'a', 'b');
+  const { items } = await s.accountFeed('t', account, '2026-12-01T00:00:00Z', '2026-12-23T00:00:00Z');
   assert.deepEqual(items.map((i) => i.feedItemUid), ['main', 'sp', 'sg']);
   failSpace = true;
-  await assert.rejects(s.accountFeed('t', account, 'a', 'b'), /403/);
+  await assert.rejects(s.accountFeed('t', account, '2026-12-01T00:00:00Z', '2026-12-23T00:00:00Z'), /403/);
 });
 
 test('START_DATE goes by purchase date, not settlement date', () => {
@@ -125,4 +125,22 @@ test('a rate-limited call is retried, then given up on', async (t) => {
   assert.equal(calls, 3);
   limited = Infinity;
   await assert.rejects(s.accounts('other'), /429/);
+});
+
+test('a long range is read in touching pieces', async (t) => {
+  const realFetch = globalThis.fetch;
+  t.after(() => { globalThis.fetch = realFetch; });
+  const ranges = [];
+  globalThis.fetch = async (url) => {
+    const q = new URL(url).searchParams;
+    ranges.push([q.get('minTransactionTimestamp'), q.get('maxTransactionTimestamp')]);
+    return Response.json({ feedItems: [] });
+  };
+  const from = '2025-04-10T00:00:00.000Z';
+  const to = '2026-12-23T00:00:00.000Z';
+  await createStarling('https://x.test').feed('t', 'acc', 'main', from, to);
+  assert.equal(ranges.length, 4);
+  assert.equal(ranges[0][0], from);
+  assert.equal(ranges.at(-1)[1], to);
+  for (let i = 1; i < ranges.length; i++) assert.equal(ranges[i][0], ranges[i - 1][1]);
 });
