@@ -1,7 +1,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import {
-  health, mergeNote, parseSources, selectFeedItems, statusLine,
+  health, isBeforeStart, mergeNote, parseSources, selectFeedItems, statusLine,
 } from '../lib/logic.mjs';
 import { createStarling } from '../lib/starling.mjs';
 import { recordRun } from '../lib/serve.mjs';
@@ -102,4 +102,11 @@ test('Space feeds are read, and an unreadable Space fails the account', async (t
   assert.deepEqual(items.map((i) => i.feedItemUid), ['main', 'sp', 'sg']);
   failSpace = true;
   await assert.rejects(s.accountFeed('t', account, 'a', 'b'), /403/);
+});
+
+test('START_DATE goes by purchase date, not settlement date', () => {
+  const bought = { transactionTime: '2026-12-23T18:00:00Z', settlementTime: '2026-12-26T03:00:00Z' };
+  assert.equal(isBeforeStart(bought, '2026-12-24'), true);
+  assert.equal(isBeforeStart(bought, '2026-12-23'), false);
+  assert.equal(isBeforeStart(bought, undefined), false);
 });
