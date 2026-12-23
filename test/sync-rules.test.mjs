@@ -44,6 +44,7 @@ test('sources reuse the previous token and treat blank values as unset', () => {
   });
   assert.deepEqual(s.map((x) => x.token), ['t1', 't1']);
   assert.equal(s[0].startDate, undefined);
+  assert.deepEqual(s.map((x) => x.tokenReused), [false, true]);
 });
 
 test('the status note keeps the user\'s own text', () => {
@@ -109,4 +110,19 @@ test('START_DATE goes by purchase date, not settlement date', () => {
   assert.equal(isBeforeStart(bought, '2026-12-24'), true);
   assert.equal(isBeforeStart(bought, '2026-12-23'), false);
   assert.equal(isBeforeStart(bought, undefined), false);
+});
+
+test('a rate-limited call is retried, then given up on', async (t) => {
+  const realFetch = globalThis.fetch;
+  t.after(() => { globalThis.fetch = realFetch; });
+  let calls = 0;
+  let limited = 2;
+  globalThis.fetch = async () =>
+    ++calls <= limited ? new Response('', { status: 429 }) : Response.json({ accounts: [{ accountUid: 'a' }] });
+  const s = createStarling('https://x.test', { retryMs: 1, retries: 3 });
+  assert.equal((await s.accounts('t')).length, 1);
+  await s.accounts('t');
+  assert.equal(calls, 3);
+  limited = Infinity;
+  await assert.rejects(s.accounts('other'), /429/);
 });
