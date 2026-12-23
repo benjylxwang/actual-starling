@@ -22,6 +22,8 @@ COPY lib ./lib
 
 # /data is writable by any user, for Unraid's --user 99:100.
 RUN mkdir -p /data && chown node:node /data && chmod 0777 /data
+# Watchtower, where it only updates labelled containers, may update this one.
+LABEL com.centurylinklabs.watchtower.enable="true"
 USER node
 VOLUME /data
 EXPOSE 3011
