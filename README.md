@@ -74,12 +74,12 @@ Pin each with
 - Uses Starling's `feedItemUid` as Actual's `imported_id`, so re-pulling an
   overlapping window **never creates duplicates** (`importTransactions` dedupes
   on `imported_id`).
-- Imports **settled** transactions only. Declined, reversed, upcoming and pending
-  items are left out. Actual cannot correct the amount of a transaction it already
-  imported, so card payments appear once they settle, usually after a day or two.
+- Imports what makes up the **balance the Starling app shows**: settled
+  transactions, less pending payments. Pending ones arrive uncleared. When one
+  settles it is cleared, and its amount corrected if it changed; when one is
+  declined or reversed it is removed. Rows you have cleared or locked are left alone.
 - A transaction you delete in Actual stays deleted.
-- After importing, compares the Actual balance with Starling's settled total
-  (Spaces included) and reports any difference. It never adjusts anything.
+- After importing, compares the Actual balance with Starling's (Spaces included) and reports any difference. It never adjusts anything.
 
 ---
 
@@ -145,7 +145,7 @@ npm run import
 # or just: node index.mjs
 ```
 
-For each configured source: fetches the feed, keeps settled items, maps to
+For each configured source: fetches the feed, keeps the items that count, maps to
 Actual transactions, and calls `importTransactions`. Logs added/updated counts
 per source. **One source failing never aborts the others**, but the run then
 exits with code 1.
@@ -166,7 +166,7 @@ take-over run to confirm the start-date floor is set correctly before committing
 
 ### `serve` — keep running, with a status page
 
-Syncs on start and then every `SYNC_INTERVAL_MINUTES` (default 240), retrying
+Syncs on start and then every `SYNC_INTERVAL_MINUTES` (default 60), retrying
 after 15 minutes if a run fails. Until `SYNC_ENABLED=true` it only previews.
 
 ---
@@ -189,7 +189,25 @@ You can see how it is doing in three places:
 
 The page has no login. Keep it on your own network; do not publish it.
 
-First run: leave `SYNC_ENABLED` off, find the ids with
+### Instant updates
+
+With webhooks, a payment reaches Actual seconds after you make it. Without them,
+it waits for the next scheduled sync.
+
+1. Make `https://<your address>/hooks/starling/feed-item` reachable from the
+   internet, by POST only. Keep the rest of the app private.
+2. In the Starling Developer Portal, open Personal Access, then Personal Access V2
+   Webhooks, and create one for feed items with the payload URL
+   `https://<your address>/hooks/starling` (Starling adds `/feed-item`).
+3. Put the public key it gives you in `STARLING_WEBHOOK_PUBLIC_KEYS`. Separate
+   several keys with commas.
+
+Requests without a valid Starling signature are refused. A webhook only starts a
+sync; its contents are never imported.
+
+### First run
+
+Leave `SYNC_ENABLED` off, find the ids with
 `docker exec actual-starling node index.mjs discover` and `list-accounts`, set a
 `START_DATE` for each source (see below), check the preview, then turn it on.
 

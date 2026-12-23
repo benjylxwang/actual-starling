@@ -1,22 +1,27 @@
+import crypto from 'node:crypto';
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import {
-  health, isBeforeStart, mergeNote, parseSources, selectFeedItems, statusLine,
+  health, isBeforeStart, mergeNote, parseSources, planCorrections, selectFeedItems, statusLine,
 } from '../lib/logic.mjs';
 import { createStarling } from '../lib/starling.mjs';
 import { recordRun } from '../lib/serve.mjs';
 import { renderPage } from '../lib/page.mjs';
+import { accountOf, isSigned, parseKeys } from '../lib/webhook.mjs';
 
 const item = (feedItemUid, extra = {}) => ({
-  feedItemUid, status: 'SETTLED', source: 'MASTER_CARD', ...extra,
+  feedItemUid, status: 'SETTLED', source: 'MASTER_CARD', direction: 'OUT',
+  amount: { minorUnits: 100 }, transactionTime: '2026-12-20T12:00:00Z', ...extra,
 });
 
-test('only items where money moved are kept', () => {
+test('what is kept adds up to the balance Starling shows', () => {
   const statuses = ['UPCOMING', 'UPCOMING_CANCELLED', 'PENDING', 'REVERSED', 'SETTLED',
     'DECLINED', 'REFUNDED', 'RETRYING', 'ACCOUNT_CHECK'];
   const { kept, dropped } = selectFeedItems(statuses.map((s) => item(s, { status: s })));
-  assert.deepEqual(kept.map((i) => i.status), ['SETTLED', 'REFUNDED']);
-  assert.equal(dropped.notSettled, 7);
+  assert.deepEqual(kept.map((i) => i.status), ['PENDING', 'SETTLED', 'REFUNDED']);
+  assert.equal(dropped.notCounted, 6);
+  const odd = [item('in', { status: 'PENDING', direction: 'IN' }), item('zero', { amount: { minorUnits: 0 } })];
+  assert.equal(selectFeedItems(odd).kept.length, 0);
 });
 
 test('own Space moves are dropped, transfers to another account are kept', () => {
@@ -76,12 +81,68 @@ test('previews never count as a success or a failure', () => {
 });
 
 test('the page escapes text and shows a failure', () => {
-  const html = renderPage(
-    { runs: [{ at: '2026-12-23T16:40:00Z', ok: false, sources: [{ name: '<b>', ok: false, error: '<script>' }] }] },
-    { enabled: true, running: false, nextAt: null, healthy: true },
-  );
+  const state = recordRun({}, {
+    at: '2026-12-23T16:40:00Z', ok: false, sources: [{ name: '<b>', ok: false, error: '<script>' }],
+  });
+  const html = renderPage(state, { enabled: true, running: false, nextAt: null, healthy: true });
   assert.ok(html.includes('Last run failed'));
   assert.ok(!html.includes('<script>'));
+});
+
+test('a one-account run leaves the others alone', () => {
+  const full = { at: '1', ok: true, sources: [{ name: 'A', ok: true, drift: 0 }, { name: 'B', ok: false, error: 'x' }] };
+  let s = recordRun({}, { ...full, ok: false });
+  assert.equal(s.failuresInARow, 1);
+  s = recordRun(s, { at: '2', ok: true, partial: true, sources: [{ name: 'A', ok: true, drift: 0 }] });
+  assert.equal(s.sources.B.ok, false);
+  assert.equal(s.sources.A.lastSuccess, '2');
+  assert.equal(s.failuresInARow, 1);
+  assert.equal(s.lastSuccess, undefined);
+  assert.equal(s.runs.length, 1); // nothing changed, so not listed
+});
+
+test('pending rows settle, change amount or go; finished rows are left alone', () => {
+  const row = (id, extra) => ({ id, imported_id: id, amount: -100, cleared: false, ...extra });
+  const plan = planCorrections(
+    [
+      row('settled'), row('tip'), row('gone'), row('still'), row('split', { is_parent: true }),
+      row('ticked', { cleared: true }), row('locked', { reconciled: true }), row('unknown'),
+      row('manual', { imported_id: null }),
+    ],
+    [
+      item('settled'), item('tip', { amount: { minorUnits: 120 } }),
+      item('gone', { status: 'REVERSED', amount: { minorUnits: 0 } }),
+      item('still', { status: 'PENDING' }), item('split', { amount: { minorUnits: 90 } }),
+      item('ticked', { status: 'REVERSED' }), item('locked', { status: 'REVERSED' }),
+    ],
+  );
+  assert.deepEqual(plan.updates, [
+    { id: 'settled', fields: { cleared: true } },
+    { id: 'tip', fields: { amount: -120, cleared: true } },
+  ]);
+  assert.deepEqual(plan.deletes, ['gone']);
+  assert.equal(plan.needsAttention, 1);
+});
+
+test('only webhooks signed by a known key are accepted', () => {
+  const pair = () => crypto.generateKeyPairSync('rsa', { modulusLength: 2048 });
+  const [a, b, stranger] = [pair(), pair(), pair()];
+  const der = (k) => k.publicKey.export({ type: 'spki', format: 'der' }).toString('base64');
+  const pem = b.publicKey.export({ type: 'spki', format: 'pem' });
+  const body = Buffer.from('{"content":{"accountUid":"54eb754c-d611-4bea-8bd7-0b3124f7e502"}}');
+  const sign = (k) => crypto.sign('RSA-SHA512', body, k.privateKey).toString('base64');
+  for (const text of [`${der(a)},${der(b)}`, `${der(a)} ${der(b)}`, `${der(a)},${pem}`, `${der(a)}, ${pem.replace(/\n/g, ' ')}`]) {
+    const keys = parseKeys(text);
+    assert.equal(keys.length, 2);
+    assert.ok(isSigned(body, sign(a), keys) && isSigned(body, sign(b), keys));
+    assert.ok(!isSigned(body, sign(stranger), keys));
+    assert.ok(!isSigned(Buffer.concat([body, Buffer.from(' ')]), sign(a), keys));
+    assert.ok(!isSigned(body, undefined, keys));
+  }
+  assert.deepEqual(parseKeys(undefined), []);
+  assert.throws(() => parseKeys('nonsense'), /key 1/);
+  assert.equal(accountOf(body), '54eb754c-d611-4bea-8bd7-0b3124f7e502');
+  assert.equal(accountOf(Buffer.from('{}')), null);
 });
 
 test('Space feeds are read, and an unreadable Space fails the account', async (t) => {
@@ -121,7 +182,7 @@ test('a rate-limited call is retried, then given up on', async (t) => {
   let limited = 2;
   globalThis.fetch = async () =>
     ++calls <= limited ? new Response('', { status: 429 }) : Response.json({ accounts: [{ accountUid: 'a' }] });
-  const s = createStarling('https://x.test', { retryMs: 1, retries: 3 });
+  const s = createStarling('https://x.test', { retryMs: 1, retries: 3, paceMs: 0 });
   assert.equal((await s.accounts('t')).length, 1);
   await s.accounts('t');
   assert.equal(calls, 3);

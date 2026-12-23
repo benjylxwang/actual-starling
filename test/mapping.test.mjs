@@ -31,13 +31,13 @@ test('IN becomes a positive signed integer', () => {
   assert.equal(t.date, '2026-06-21');
 });
 
-test('settlementTime is preferred over transactionTime for date', () => {
+test('the date is the day it was made, in local time', () => {
   const t = feedItemToActual({
     feedItemUid: 'jkl',
     amount: { currency: 'GBP', minorUnits: 100 },
     direction: 'OUT',
-    transactionTime: '2026-06-20T23:59:00.000Z',
-    settlementTime: '2026-06-21T06:00:00.000Z',
+    transactionTime: '2026-06-20T23:30:00.000Z', // 00:30 on the 21st in the UK
+    settlementTime: '2026-06-23T06:00:00.000Z',
     status: 'SETTLED',
   });
   assert.equal(t.date, '2026-06-21');

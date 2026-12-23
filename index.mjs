@@ -154,7 +154,8 @@ async function runImport(dryRun) {
   if (dryRun) {
     console.log('DRY RUN — computing changes only, nothing will be written.');
   }
-  const run = await runSync(config, { dryRun });
+  const onlyAccount = argv.find((a) => a.startsWith('--account='))?.slice(10);
+  const run = await runSync(config, { dryRun, onlyAccount });
   console.log(describeRun(run));
   if (process.send) await new Promise((done) => process.send(run, done));
   // Explicit: Actual can leave handles open, and cron needs the exit code.
@@ -163,7 +164,8 @@ async function runImport(dryRun) {
 
 async function runServe() {
   const { startServer } = await import('./lib/serve.mjs');
-  const minutes = Number(process.env.SYNC_INTERVAL_MINUTES || 240);
+  const { parseKeys } = await import('./lib/webhook.mjs');
+  const minutes = Number(process.env.SYNC_INTERVAL_MINUTES || 60);
   if (!(minutes >= 5)) throw new Error('SYNC_INTERVAL_MINUTES must be 5 or more');
   startServer({
     dataDir: process.env.DATA_DIR || path.join(__dirname, '.actual-cache'),
@@ -171,6 +173,7 @@ async function runServe() {
     intervalMs: minutes * 60_000,
     // Off by default, so a new install previews before it writes anything.
     enabled: flag(process.env.SYNC_ENABLED),
+    webhookKeys: parseKeys(process.env.STARLING_WEBHOOK_PUBLIC_KEYS),
     entry: fileURLToPath(import.meta.url),
   });
 }

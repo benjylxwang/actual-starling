@@ -21,7 +21,8 @@
   <Config Name="ACTUAL_SYNC_ID" Target="ACTUAL_SYNC_ID" Default="" Mode="" Description="Actual: Settings, Advanced, Sync ID." Type="Variable" Display="always" Required="true" Mask="false"></Config>
   <Config Name="ACTUAL_E2E_PASSWORD" Target="ACTUAL_E2E_PASSWORD" Default="" Mode="" Description="Only if the budget is end-to-end encrypted." Type="Variable" Display="advanced" Required="false" Mask="true"></Config>
   <Config Name="ACTUAL_STATUS_NOTE" Target="ACTUAL_STATUS_NOTE" Default="true" Mode="" Description="Write the sync status into each Actual account's note." Type="Variable" Display="always" Required="false" Mask="false">true</Config>
-  <Config Name="SYNC_INTERVAL_MINUTES" Target="SYNC_INTERVAL_MINUTES" Default="240" Mode="" Description="Minutes between syncs." Type="Variable" Display="always" Required="false" Mask="false">240</Config>
+  <Config Name="SYNC_INTERVAL_MINUTES" Target="SYNC_INTERVAL_MINUTES" Default="60" Mode="" Description="Minutes between syncs." Type="Variable" Display="always" Required="false" Mask="false">60</Config>
+  <Config Name="STARLING_WEBHOOK_PUBLIC_KEYS" Target="STARLING_WEBHOOK_PUBLIC_KEYS" Default="" Mode="" Description="For instant updates: the public key of each Starling V2 webhook, separated by commas." Type="Variable" Display="always" Required="false" Mask="false"></Config>
   <Config Name="SOURCE_1_NAME" Target="SOURCE_1_NAME" Default="" Mode="" Description="Name shown on the status page." Type="Variable" Display="always" Required="false" Mask="false"></Config>
   <Config Name="SOURCE_1_STARLING_TOKEN" Target="SOURCE_1_STARLING_TOKEN" Default="" Mode="" Description="Read-only Starling personal access token." Type="Variable" Display="always" Required="false" Mask="true"></Config>
   <Config Name="SOURCE_1_ACCOUNT_UID" Target="SOURCE_1_ACCOUNT_UID" Default="" Mode="" Description="Starling accountUid, from discover." Type="Variable" Display="always" Required="false" Mask="false"></Config>
