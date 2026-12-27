@@ -330,6 +330,14 @@ npm test
 
 ---
 
+## Support
+
+actual-starling is free to use. If it saves you some time, you can
+[sponsor it on GitHub](https://github.com/sponsors/benjylxwang). Bug reports and
+fixes are just as welcome.
+
+---
+
 ## License
 
 [MIT](LICENSE) © 2026 benjylxwang

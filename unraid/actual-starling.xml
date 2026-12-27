@@ -13,6 +13,8 @@
   <WebUI>http://[IP]:[PORT:3011]/</WebUI>
   <TemplateURL>https://raw.githubusercontent.com/benjylxwang/actual-starling/main/unraid/actual-starling.xml</TemplateURL>
   <ExtraParams>--user 99:100</ExtraParams>
+  <DonateText>Sponsor on GitHub</DonateText>
+  <DonateLink>https://github.com/sponsors/benjylxwang</DonateLink>
   <Config Name="WebUI port" Target="3011" Default="3011" Mode="tcp" Description="Status page. It has no login: keep it on your own network." Type="Port" Display="always" Required="true" Mask="false">3011</Config>
   <Config Name="Data" Target="/data" Default="/mnt/user/appdata/actual-starling" Mode="rw" Description="Sync history and a local copy of the budget." Type="Path" Display="always" Required="true" Mask="false">/mnt/user/appdata/actual-starling</Config>
   <Config Name="SYNC_ENABLED" Target="SYNC_ENABLED" Default="false" Mode="" Description="false = preview only, nothing is written. Set to true once the preview looks right." Type="Variable" Display="always" Required="true" Mask="false">false</Config>
